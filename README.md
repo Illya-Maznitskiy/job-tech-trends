@@ -1,7 +1,7 @@
 # Job Tech Trends
 
 
-**[Live demo! 🚀](https://illya-maznitskiy.github.io/job-tech-trends/)**
+**[Live demo! 🚀](https://job-trends.maznitskyi.com/)**
 
 
 ## Description
