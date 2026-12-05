@@ -1,8 +1,9 @@
 # Job Tech Trends
 
+[![Status](https://img.shields.io/uptimerobot/status/m804913167-74f254d3bd4fc976298f90ef)](https://stats.uptimerobot.com/cNFiyhIhjt/804913167)
+[![Uptime 30d](https://img.shields.io/uptimerobot/ratio/m804913167-74f254d3bd4fc976298f90ef)](https://stats.uptimerobot.com/cNFiyhIhjt/804913167)
 
-**[Live demo! 🚀](https://job-trends.maznitskyi.com/)**
-
+**[Live demo! 🚀](https://job-trends.maznitskyi.com/)** | 📊 [Status page](https://stats.uptimerobot.com/cNFiyhIhjt/804913167)
 
 ## Description
 Analyze and visualize the most in-demand technologies in the job market.

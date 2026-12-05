@@ -202,6 +202,10 @@ When it runs:
   of the current task.
   Never touch files in other directories or system files
   without explicit user permission.
+- **Commit names:** short and imperative, about 3 to 6 words,
+  like `Add status badges to README`.
+  When asked for names, give 3 options
+  and mark the best one `(my pick)`.
 - **Do NOT run any shell commands**
   (other than the standard project test/lint commands)
   **without asking first**.
