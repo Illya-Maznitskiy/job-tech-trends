@@ -18,7 +18,10 @@ main() {
 
   docker build -t job-tech-trends .
   docker rm -f job_tech_trends_cont 2>/dev/null || true
-  docker run --name job_tech_trends_cont --env-file .env job-tech-trends
+  # Limits protect the server
+  docker run --name job_tech_trends_cont --env-file .env \
+    --memory=1g --memory-swap=1g --cpus=1 --pids-limit=100 \
+    job-tech-trends
   docker cp job_tech_trends_cont:/app/analytics/data/. "$OUT/analytics"
   docker cp job_tech_trends_cont:/app/scraping/data/. "$OUT/scraping"
   docker rm job_tech_trends_cont
