@@ -5,7 +5,7 @@ from urllib.parse import quote, urlencode
 import time
 
 import scrapy
-from scrapy import Selector
+from scrapy import Selector, signals
 from scrapy.http import Response
 
 from config import (
@@ -29,11 +29,40 @@ class DouUaSpider(scrapy.Spider):
         self.seen_urls = set()
         self.scraped_count = 0
         self.expected_total = None
+        self.bad_statuses = set()
         self.start_time = time.time()
         self.category = category
         self.query_string = urlencode({"category": category}, quote_via=quote)
         self.start_url = f"{DOU_UA_BASE_URL}?{self.query_string}"
         self.start_urls = [self.start_url]
+
+    @classmethod
+    def from_crawler(cls, crawler, *args, **kwargs):
+        spider = super().from_crawler(crawler, *args, **kwargs)
+        crawler.signals.connect(
+            spider.log_bad_status, signal=signals.response_received
+        )
+        return spider
+
+    def log_bad_status(self, response: Response) -> None:
+        # Scrapy drops non-2xx responses silently, so log them here
+        if response.status == 200:
+            return
+        self.bad_statuses.add(response.status)
+        logger.warning(f"⚠️ {response.status} {response.url}")
+
+    def get_error_names(self) -> list[str]:
+        # Failures with no response (timeout, connection lost, DNS):
+        # Scrapy counts them in its stats, e.g. "TimeoutError"
+        crawler = getattr(self, "crawler", None)
+        if crawler is None:
+            return []
+        prefix = "downloader/exception_type_count/"
+        return sorted(
+            key.removeprefix(prefix).rsplit(".", 1)[-1]
+            for key in crawler.stats.get_stats()
+            if key.startswith(prefix)
+        )
 
     @staticmethod
     def get_jobs_data(response: Response) -> Sequence[Selector]:
@@ -182,6 +211,14 @@ class DouUaSpider(scrapy.Spider):
 
     def closed(self, reason):
         logger.info(f"Total DOU jobs scraped: {self.scraped_count}")
+        if self.scraped_count == 0:
+            causes = [str(code) for code in sorted(self.bad_statuses)]
+            causes += self.get_error_names()
+            if causes:
+                cause = f"got {', '.join(causes)}"
+            else:
+                cause = "no bad responses, the page layout may have changed"
+            logger.error(f"{self.category}: 0 jobs scraped ({cause})")
         total_time = time.time() - self.start_time
         avg_per_job = (
             total_time / self.scraped_count if self.scraped_count else 0

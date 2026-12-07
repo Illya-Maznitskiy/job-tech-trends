@@ -3,7 +3,9 @@ from unittest.mock import patch, MagicMock
 
 import pytest
 import scrapy
+from scrapy import signals
 from scrapy.http import HtmlResponse, TextResponse
+from scrapy.utils.test import get_crawler
 
 from config import PROGRESS_LOG_STEPS, POSITIONS
 from scraping.job_scraping.spiders.douua import DouUaSpider
@@ -246,6 +248,101 @@ def test_dou_spider_builds_urls_from_category():
         "https://jobs.dou.ua/vacancies/?category=Front%20End"
     ]
     assert spider.query_string == "category=Front%20End"
+
+
+@patch("scraping.job_scraping.spiders.douua.logger")
+def test_dou_log_bad_status_warns_on_403(mock_logger):
+    spider = DouUaSpider()
+    url = "https://jobs.dou.ua/vacancies/?category=Python"
+
+    spider.log_bad_status(TextResponse(url=url, status=403, body=b""))
+
+    message = mock_logger.warning.call_args.args[0]
+    assert "403" in message
+    assert url in message
+    assert spider.bad_statuses == {403}
+
+
+@patch("scraping.job_scraping.spiders.douua.logger")
+def test_dou_log_bad_status_ignores_200(mock_logger):
+    spider = DouUaSpider()
+
+    spider.log_bad_status(
+        TextResponse(url="https://jobs.dou.ua/", status=200, body=b"")
+    )
+
+    mock_logger.warning.assert_not_called()
+    assert spider.bad_statuses == set()
+
+
+@patch("scraping.job_scraping.spiders.douua.logger")
+def test_dou_closed_logs_reason_when_zero_jobs(mock_logger):
+    spider = DouUaSpider(category="Python")
+    spider.bad_statuses = {429, 403}
+
+    spider.closed("finished")
+
+    message = mock_logger.error.call_args.args[0]
+    assert "Python: 0 jobs scraped" in message
+    assert "got 403, 429" in message
+
+
+@patch("scraping.job_scraping.spiders.douua.logger")
+def test_dou_closed_logs_connection_errors_when_zero_jobs(mock_logger):
+    spider = DouUaSpider(category="Python")
+    spider.bad_statuses = {403}
+    spider.crawler = MagicMock()
+    spider.crawler.stats.get_stats.return_value = {
+        "downloader/exception_type_count/"
+        "twisted.internet.error.TimeoutError": 3,
+        "downloader/request_count": 7,
+    }
+
+    spider.closed("finished")
+
+    message = mock_logger.error.call_args.args[0]
+    assert "got 403, TimeoutError" in message
+
+
+def test_dou_get_error_names_without_crawler():
+    assert DouUaSpider().get_error_names() == []
+
+
+@patch("scraping.job_scraping.spiders.douua.logger")
+def test_dou_closed_zero_jobs_without_bad_responses(mock_logger):
+    spider = DouUaSpider(category="Python")
+
+    spider.closed("finished")
+
+    message = mock_logger.error.call_args.args[0]
+    assert "page layout may have changed" in message
+
+
+@patch("scraping.job_scraping.spiders.douua.logger")
+def test_dou_closed_no_error_when_jobs_found(mock_logger):
+    spider = DouUaSpider()
+    spider.scraped_count = 5
+
+    spider.closed("finished")
+
+    mock_logger.error.assert_not_called()
+
+
+@patch("scraping.job_scraping.spiders.douua.logger")
+def test_dou_from_crawler_logs_bad_response_signal(mock_logger):
+    crawler = get_crawler(DouUaSpider)
+    spider = DouUaSpider.from_crawler(crawler, category="Python")
+    response = TextResponse(url="https://jobs.dou.ua/", status=403, body=b"")
+
+    crawler.signals.send_catch_log(
+        signals.response_received,
+        response=response,
+        request=response.request,
+        spider=spider,
+    )
+
+    assert spider.bad_statuses == {403}
+    mock_logger.warning.assert_called_once()
 
 
 @patch("scraping.scraper.CrawlerProcess")
