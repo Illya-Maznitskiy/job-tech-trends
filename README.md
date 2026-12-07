@@ -17,13 +17,13 @@ Analyze and visualize the most in-demand technologies in the job market.
 - AI integration (Gemini API)
 - Pytest
 - Docker
-- CI/CD (GitHub Actions, GitHub Pages)
+- CI/CD (GitHub Actions, systemd)
 
 
 ## Features
 - Scrape DOU.ua jobs for 4 positions and count the most in-demand technologies.
 - Create an HTML report with a tab per position: a chart and an AI market summary (Gemini).
-- Update the live demo every Monday (GitHub Actions + Docker).
+- Update the live demo every Monday (server + Docker).
 
 
 ## Setup

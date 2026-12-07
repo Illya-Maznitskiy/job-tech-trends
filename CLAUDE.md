@@ -55,7 +55,7 @@ docker rm job_tech_trends_cont
 - No volume: the report stays in the container.
   Copy it out with `docker cp`.
 - `webbrowser.open()` does nothing in the container (no browser).
-- CI runs pytest in the image, and CD runs the pipeline in it
+- CI runs pytest in the image, and the server runs the pipeline in it
   and deploys the new report (see CI/CD).
 
 
@@ -140,7 +140,7 @@ Files: `analytics/report_generator.py`, `analytics/ai_analyzer.py`.
   `get_memes()` loads it and returns `[]` on error.
 - The rendered page is written to `HTML_PAGE_OUTPUT_FILE`
   (`analytics/data/index.html`).
-  This is the page deployed to GitHub Pages.
+  This is the page served by nginx on the server.
 
 ### Config and logging
 
@@ -171,24 +171,26 @@ Files: `analytics/report_generator.py`, `analytics/ai_analyzer.py`.
 
 ## CI/CD
 
-One workflow: `.github/workflows/deploy.yml`. Three jobs:
+CI: `.github/workflows/deploy.yml`. Two jobs:
 
 1. `test`: flake8 + pytest.
 2. `docker`: build the image, run pytest inside it.
-3. `deploy`: run the pipeline in Docker, deploy the report to Pages.
-   - Runs only on `main`, and only if `test` and `docker` pass.
-   - Uses the `GEMINI_API_KEY` repository secret.
-   - Guards stop the deploy, so the old site stays live:
-     - a position has 10 jobs or fewer in its `jobs.csv`
-       (`MIN_JOBS`), or no panel in `index.html`;
-     - `index.html` is not from today.
-     The positions come from `POSITIONS` in `config.py`.
-     Guards are needed because `main.py` never exits with an error.
 
-When it runs:
+Runs on every push, on PRs to `main`, and with the manual button.
 
-- push to any branch, PR to `main`: `test` + `docker`;
-- push to `main`, every Monday 06:00 UTC, manual button: all three.
+Deploy runs on the server, not on GitHub:
+
+- `deploy/job-tech-trends.timer` starts the service
+  every Monday 06:00.
+- `deploy/run-weekly.sh` pulls `main`, runs the pipeline in Docker
+  (limits: 1 GB, 1 CPU, 100 PIDs) and copies the report
+  to `/var/www/html`.
+- Guards stop the deploy, so the old site stays live:
+  - a position has 10 jobs or fewer in its `jobs.csv`
+    (`MIN_JOBS`);
+  - `index.html` is missing or not from today.
+  The positions come from `POSITIONS` in `config.py`.
+  Guards are needed because `main.py` never exits with an error.
 
 
 # Strict rules
